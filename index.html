@@ -1382,7 +1382,7 @@ async function upGo(){
   if(!confirm('上傳 '+list.length+' 筆到稽核總表「送樣」分頁？')) return;
   const btn=document.getElementById('upGoBtn'), u0=lsGet(LS_GS,'');
   btn.disabled=true;
-  let okN=0, failN=0, miss=[];
+  let okN=0, failN=0, miss=[], newp=[];
   for(let k=0;k<list.length;k++){
     const u=list[k], r=RECS.find(x=>x.rid===u.rid), s=upIds(r);
     btn.textContent='上傳中 '+(k+1)+' / '+list.length;
@@ -1395,7 +1395,8 @@ async function upGo(){
       u.on=false; u.cls='ok'; okN++;
       u.res='✓ 送樣第 '+x.row+' 列'+x.act+(s.src? '；'+s.src+' 標已採 '+x.back+' 列'+(s.ids.length<s.n? '（'+(s.n-s.ids.length)+' 筆現場新增的地號未回寫）' : '') : '；臨時新增，未回寫 LAND／POND')
         +(x.miss&&x.miss.length? '；找不到：'+x.miss.join('、') : '')+(x.err? '；'+x.err : '');
-      if((x.miss&&x.miss.length) || (s.src && x.back<s.n)) miss.push(r.sid);
+      if(x.miss&&x.miss.length) miss.push(r.sid);
+      if(!s.src || s.ids.length<s.n) newp.push(r.sid);
       if((r.osig||'')!==(r.osigUp||'')){
         btn.textContent='上傳簽名 '+(k+1)+' / '+list.length;
         try{ await sigSend(r,u0); u.res+='；經營者簽名'+(r.osig?'已存 Drive':'已移除') }
@@ -1406,7 +1407,8 @@ async function upGo(){
   }
   btn.disabled=false; btn.textContent='確認上傳';
   alert('上傳完成：成功 '+okN+' 筆'+(failN? '，失敗 '+failN+' 筆（可再按確認上傳重試）' : '')
-    +(miss.length? '\n\n回寫時找不到對應列：'+miss.join('、')+'\n請到 LAND／POND 手動標已採' : ''));
+    +(miss.length? '\n\n在 LAND／POND 找不到對應的列（請檢查）：'+miss.join('、')+'\n請到 LAND／POND 手動標已採' : '')
+    +(newp.length? '\n\n現場新增的經營者或地號，LAND／POND 本來沒有，所以沒有回寫：'+newp.join('、')+'\n需要的話請補進 LAND／POND' : ''));
 }
 /* 網址太長 Google 會拒絕：回寫 id 分批送（同樣品編號再送＝更新同一列，結果相同），每次網址控制在 4000 字內 */
 async function upSend(u0,d){
