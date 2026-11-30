@@ -276,6 +276,17 @@ textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(
 .lock .btn{width:100%;flex:none}
 .lock .alt{display:block;width:100%;background:none;border:0;color:var(--accent);font:inherit;font-size:14px;padding:16px 0}
 body.locked{overflow:hidden}
+.opbox{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:14px}
+.opbox .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}
+.opbox .hd b{font-size:15px}
+.opbox .hd span{flex:1;color:var(--ink2);font-size:12.5px}
+.opbox .hd button{background:var(--soft);border:0;color:var(--accent-d);font:inherit;font-weight:700;font-size:13.5px;padding:8px 12px;border-radius:8px}
+.pad{display:block;width:100%;height:190px;background:#fff;border:1.5px dashed var(--line);border-radius:8px;touch-action:none}
+.opbox .tip{font-size:12.5px;color:var(--ink2);margin-top:6px}
+.opbox .sigtog{margin:10px 0 0;border:0;padding:0}
+.fx .k{font-size:12.5px;color:var(--ink2);font-weight:600;margin:12px 0 5px}
+.fx .k:first-child{margin-top:0}
+.fx .orig{font-size:12px;color:#8A938F;margin-top:4px;word-break:break-all}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -345,6 +356,8 @@ body.locked{overflow:hidden}
 <section class="view" id="v-check">
   <div class="note">請核對採樣地點全文。熱感紙印錯無法修改，只能作廢重印。</div>
   <label class="sigtog"><input type="checkbox" id="sigOn" checked onchange="sigToggle()">採樣人員帶入簽名</label>
+  <div class="opbox"><div class="hd"><b>經營者簽名</b><span>選填；簽一次套用這批全部標籤</span><button onclick="opClear()">清除</button></div>
+    <canvas id="opad" class="pad"></canvas><div class="tip">請經營者用手指在框內簽名。沒簽就印空白，現場手寫。</div></div>
   <div id="checks"></div>
 </section>
 
@@ -366,6 +379,15 @@ body.locked{overflow:hidden}
 <section class="view" id="v-recs">
   <div id="upBox"></div>
   <div id="recList"></div>
+</section>
+
+<!-- 修正（v2.2） -->
+<section class="view" id="v-fix">
+  <div class="note">樣品編號與採樣日期不能改（要改日期請作廢重做）。已上傳的紀錄修正後會變成「需更新」，請再上傳。經營者預設要重新簽名。</div>
+  <div class="ck fx" id="fixForm"></div>
+  <div class="opbox"><div class="hd"><b>經營者簽名</b><span>預設重新簽名</span><button onclick="fpadClear()">清除</button></div>
+    <canvas id="fpad" class="pad"></canvas>
+    <label class="sigtog" id="fReuseL"><input type="checkbox" id="fReuse" onchange="fReuse()">沿用舊簽名（不重簽）</label></div>
 </section>
 
 <!-- 上傳送樣（v2.1） -->
@@ -501,7 +523,7 @@ function labLine(x){ return x.lab+','+x.item+(x.short&&x.short!==x.item?','+x.sh
 function itemsOf(lab){const s=[];LABS.forEach(x=>{if(x.lab===lab&&s.indexOf(x.item)<0)s.push(x.item)});return s}
 
 /* ---------- 導覽 ---------- */
-const TITLES={pick:['採樣標籤',''],mem:['選擇成員',''],form:['填採樣資訊',''],check:['核對標籤',''],out:['列印標籤',''],edit:['編輯採樣資料',''],recs:['採樣紀錄',''],up:['上傳送樣',''],set:['設定','']};
+const TITLES={pick:['採樣標籤',''],mem:['選擇成員',''],form:['填採樣資訊',''],check:['核對標籤',''],out:['列印標籤',''],edit:['編輯採樣資料',''],recs:['採樣紀錄',''],up:['上傳送樣',''],fix:['修正紀錄',''],set:['設定','']};
 let stack=['pick'];
 function show(v,pushIt=true){
   if(pushIt && stack[stack.length-1]!==v) stack.push(v);
@@ -510,7 +532,7 @@ function show(v,pushIt=true){
   document.getElementById('ttl').firstChild.nodeValue=TITLES[v][0];
   document.getElementById('tsub').textContent = (v==='mem'||v==='form'||v==='check'||v==='out') && cur
     ? '　'+cur.no+' '+(curMem&&v!=='mem'? memName(curMem) : (cur.name||'（未填經營者）'))
-    : (v==='pick' ? '　v2.1' : '');
+    : (v==='pick' ? '　v2.2' : '');
   document.getElementById('back').style.display = v==='pick'?'none':'';
   document.getElementById('tools').style.display = v==='pick'?'':'none';
   if(v==='recs') drawRecs();
@@ -519,7 +541,7 @@ function show(v,pushIt=true){
 }
 function setStat(){
   document.getElementById('dbstat').textContent=dbAgeTxt()+'。'+'目前 '+DB.length+' 戶 / '+DB.reduce((s,o)=>s+o.plots.length,0)+' 筆地號'+(localStorage.getItem(LS_DB)?'（已匯入自訂資料庫）':'（內建）');
-  document.getElementById('verline').textContent='採樣標籤 v2.1　·　'+DB.length+' 戶 / '+DB.reduce((s,o)=>s+o.plots.length,0)+' 筆地號　·　實驗室 '+labNames().length+' 家 / '+LABS.length+' 組項目';
+  document.getElementById('verline').textContent='採樣標籤 v2.2　·　'+DB.length+' 戶 / '+DB.reduce((s,o)=>s+o.plots.length,0)+' 筆地號　·　實驗室 '+labNames().length+' 家 / '+LABS.length+' 組項目';
 }
 function goBack(){ if(stack.length>1){stack.pop();} const v=stack[stack.length-1]; if(v==='mem'&&cur) openMems(cur.no); else show(v,false); }
 function bar(v){
@@ -529,6 +551,7 @@ function bar(v){
   if(v==='form'){const x=mk('核對內容',toCheck);x.id='goCheck';b.appendChild(x);B.style.display=''}
   else if(v==='check'){b.appendChild(mk('回去修改',goBack,'sec'));b.appendChild(mk('保存並產圖',saveAll));B.style.display=''}
   else if(v==='edit'){b.appendChild(mk('取消',goBack,'sec'));b.appendChild(mk('儲存',edSave));B.style.display=''}
+  else if(v==='fix'){b.appendChild(mk('取消',goBack,'sec'));b.appendChild(mk('儲存並產圖',fixSave));B.style.display=''}
   else if(v==='up'){b.appendChild(mk('取消',goBack,'sec'));const x=mk('確認上傳',upGo);x.id='upGoBtn';b.appendChild(x);B.style.display=''}
   else if(v==='out'){b.appendChild(mk('完成，回首頁',()=>{stack=['pick'];show('pick',false)}));B.style.display=''}
   else B.style.display='none';
@@ -872,6 +895,43 @@ function sigPick(inp){
   r.readAsDataURL(f); inp.value='';
 }
 function sigClear(){ if(!confirm('移除這支手機上的簽名檔？')) return; localStorage.removeItem(LS_SIG); sigImg=null; sigStat(); toast('已移除簽名檔') }
+/* ---------- 經營者簽名（v2.2）
+   簽名板畫黑色筆畫；存檔時裁掉留白存成透明底 PNG（dataURL），放 IndexedDB（sp_label／osig，key＝簽名 id）。
+   OSIG＝id → 已載入的 canvas，render 用；'tmp'＝核對頁還沒保存的簽名 ---------- */
+const OSIG={};
+const IDB=new Promise(res=>{ try{ const q=indexedDB.open('sp_label',1); q.onupgradeneeded=()=>q.result.createObjectStore('osig'); q.onsuccess=()=>res(q.result); q.onerror=()=>res(null) }catch(e){ res(null) } });
+async function idbDo(mode,fn){ const d=await IDB; if(!d) return null; return new Promise(r=>{ const t=d.transaction('osig',mode), q=fn(t.objectStore('osig')); t.oncomplete=()=>r(q?q.result:true); t.onerror=()=>r(null) }) }
+const idbPut=(k,v)=>idbDo('readwrite',s=>s.put(v,k)), idbGet=k=>idbDo('readonly',s=>s.get(k)), idbClear=()=>idbDo('readwrite',s=>s.clear());
+function imgCanvas(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; c.getContext('2d').drawImage(im,0,0); res(c) }; im.onerror=()=>res(null); im.src=src }) }
+async function osigLoad(list){
+  for(const p of list){ if(p.osig && !OSIG[p.osig]){ const s=await idbGet(p.osig); if(s) OSIG[p.osig]=await imgCanvas(s) } }
+}
+function mkPad(id,onEnd){
+  const cv=document.getElementById(id); let g=null, has=false, down=false, last=null;
+  const pt=e=>{ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*cv.width/r.width, y:(e.clientY-r.top)*cv.height/r.height} };
+  function size(){ const r=cv.getBoundingClientRect(); if(!r.width) return false; cv.width=Math.round(r.width*2); cv.height=Math.round(r.height*2);
+    g=cv.getContext('2d'); g.lineWidth=9; g.lineCap='round'; g.lineJoin='round'; g.strokeStyle='#000'; g.fillStyle='#000'; has=false; return true }
+  cv.onpointerdown=e=>{ if(!g && !size()) return; down=true; cv.setPointerCapture(e.pointerId); last=pt(e); g.beginPath(); g.arc(last.x,last.y,4.5,0,7); g.fill(); has=true; e.preventDefault() };
+  cv.onpointermove=e=>{ if(!down) return; const q=pt(e); g.beginPath(); g.moveTo(last.x,last.y); g.lineTo(q.x,q.y); g.stroke(); last=q; e.preventDefault() };
+  cv.onpointerup=cv.onpointercancel=()=>{ if(!down) return; down=false; onEnd&&onEnd() };
+  return {
+    has:()=>has,
+    clear(){ if(g) g.clearRect(0,0,cv.width,cv.height); else size(); has=false },
+    reset(){ size() },
+    crop(){ if(!has) return null;
+      const d=g.getImageData(0,0,cv.width,cv.height).data; let x0=cv.width,y0=cv.height,x1=-1,y1=-1;
+      for(let y=0;y<cv.height;y++) for(let x=0;x<cv.width;x++) if(d[(y*cv.width+x)*4+3]>60){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y }
+      if(x1<0) return null;
+      const o=document.createElement('canvas'); o.width=x1-x0+9; o.height=y1-y0+9;
+      o.getContext('2d').drawImage(cv,x0-4,y0-4,o.width,o.height,0,0,o.width,o.height); return o }
+  };
+}
+let opad=null, opadKey='';
+function opApply(){
+  const c=opad&&opad.crop(); if(c) OSIG.tmp=c; else delete OSIG.tmp;
+  pending.forEach((p,i)=>{ p.osig=c?'tmp':''; const cv=document.getElementById('cv'+i); if(cv) render(cv,p) });
+}
+function opClear(){ if(opad){ opad.clear(); opApply() } }
 function sigToggle(){
   const on=document.getElementById('sigOn').checked;
   pending.forEach((p,i)=>{ p.sig=on; const cv=document.getElementById('cv'+i); if(cv) render(cv,p) });
@@ -895,6 +955,9 @@ async function toCheck(){
     +'<div class="ck-cap">↑ 實際列印版面</div>'
     +'</div>').join('');
   show('check');
+  { const k=cur.no+'|'+(curMem||'');
+    if(!opad){ opad=mkPad('opad',opApply); opad.reset() } else if(k!==opadKey) opad.reset();
+    opadKey=k; const c=opad.crop(); if(c) OSIG.tmp=c; pending.forEach(p=>p.osig=c?'tmp':'') }
   await ensureFont(pending.map(labelText).join('')); await loadSig();
   { const c=document.getElementById('sigOn');
     if(!sigImg){ c.checked=false; c.disabled=true; pending.forEach(p=>p.sig=false); c.parentNode.lastChild.nodeValue='採樣人員帶入簽名（尚未載入簽名檔，請到設定頁載入）' }
@@ -907,8 +970,14 @@ async function toCheck(){
 }
 
 /* ---------- 保存 ---------- */
-function saveAll(){
+async function saveAll(){
   const now=Date.now();
+  if(OSIG.tmp && pending.some(p=>p.osig==='tmp')){
+    const id='o'+now;
+    if(!await idbPut(id,OSIG.tmp.toDataURL('image/png'))) return toast('經營者簽名存不進手機（瀏覽器不允許 IndexedDB），請改手寫');
+    OSIG[id]=OSIG.tmp; pending.forEach(p=>{ if(p.osig==='tmp'){ p.osig=id; p.osigAt=now } });
+  }
+  opadKey='';  // 下一批重新簽
   pending.forEach((p,i)=>RECS.unshift(Object.assign({},p,{rid:'r'+now+'_'+i,at:now})));
   if(!lsSet(LS_REC,RECS)) toast('紀錄未能寫入本機儲存，請立即匯出 CSV');
   drawOut(pending,false); show('out'); search();
@@ -933,7 +1002,7 @@ async function drawOut(list,isRe){
       +(list.length>1?'<button id="prtAllBtn" onclick="prtAll()">全部列印（'+list.length+' 張）</button>':'')
       +'<button id="prtConBtn" onclick="prtConnect()">連線</button></div>');
   }
-  await ensureFont(list.map(labelText).join('')); await loadSig();
+  await ensureFont(list.map(labelText).join('')); await loadSig(); await osigLoad(list);
   list.forEach((p,i)=>render(document.getElementById('oc'+i),p));
   window._outs=list; window._printed={}; prtUI();
 }
@@ -1095,14 +1164,20 @@ function render(cv,p){
   c.font=fr(fs);
   lines.forEach((t,i)=>c.fillText(t,M,y+i*lh));
 
+  /* v2.2：最後一行左右並排「採樣人員：[簽名]　經營者：[簽名]」。簽名高 128px（與 v1.7 相同），
+     垂直位置與舊版採樣人員簽名相同（上緣 SIGP-10），採樣地點可用高度不變 */
   c.font=fb(F);
-  c.fillText('採樣人員：',M,SIGP);
-  if(p.sig && sigImg){
-    const x=M+c.measureText('採樣人員：').width+12, sh=128;
-    const sw=Math.min(Math.round(sigImg.width*sh/sigImg.height), W-M-x);
-    c.drawImage(sigImg,x,SIGP-10,sw,Math.round(sw*sigImg.height/sigImg.width));
-  }
-  c.fillText('經營者：',M,SIGE);
+  const HX=M+Math.round(CW*0.5);
+  const putSig=(lb,x0,x1,im)=>{
+    c.fillText(lb,x0,SIGE);
+    if(!im) return;
+    const x=x0+c.measureText(lb).width+12;
+    let sh=128, sw=Math.round(im.width*sh/im.height);
+    if(sw>x1-x){ sw=x1-x; sh=Math.round(sw*im.height/im.width) }
+    c.drawImage(im,x,SIGP-10+Math.round((128-sh)/2),sw,sh);
+  };
+  putSig('採樣人員：',M,HX-24,p.sig&&sigImg);
+  putSig('經營者：',HX,W-M,p.osig&&OSIG[p.osig]);
   return over;
 }
 function wrap(c,s,w){
@@ -1258,7 +1333,7 @@ function drawRecs(){
     if(r.disp!==last){h+='<div class="dayhd">'+esc(r.disp)+'</div>';last=r.disp}
     h+='<div class="rec"><div class="l"><div class="t">'+esc(r.no)+'　'+esc(r.name)+'</div>'
       +'<div class="s">'+esc(r.sid)+(r.chg?'<span class="chg">'+esc(r.chg)+'</span>':'')+UST[upSt(r)]+'</div></div>'
-      +'<button class="go" onclick="reprint(\''+r.rid+'\')">重印</button></div>';
+      +'<button class="go" onclick="fixOpen(\''+r.rid+'\')">修正</button><button class="go" onclick="reprint(\''+r.rid+'\')">重印</button></div>';
   });
   el.innerHTML=h;
 }
@@ -1266,7 +1341,7 @@ function drawRecs(){
    一件一個 JSONP 請求（act=up），逐件回報結果；同樣品編號再傳＝更新該列，重送不會重複新增。
    狀態：未上傳（沒有 up）／已上傳／需更新（上傳後又修改，v2.2 修正功能用） ---------- */
 const UST={no:'<span class="ust no">未上傳</span>', ok:'<span class="ust ok">已上傳</span>', re:'<span class="ust re">需更新</span>'};
-function upSt(r){ return !r.up? 'no' : (r.mod && r.mod>r.up)? 're' : 'ok' }
+function upSt(r){ return !r.up? 'no' : ((r.mod && r.mod>r.up) || (r.osig||'')!==(r.osigUp||''))? 're' : 'ok' }
 /* v2.0 的紀錄沒有 src／ids：用案號＋組合從資料庫找回 */
 function upIds(r){
   const n=recKeys(r).length;
@@ -1321,6 +1396,11 @@ async function upGo(){
       u.res='✓ 送樣第 '+x.row+' 列'+x.act+(s.src? '；'+s.src+' 標已採 '+x.back+' 列'+(s.ids.length<s.n? '（'+(s.n-s.ids.length)+' 筆現場新增的地號未回寫）' : '') : '；臨時新增，未回寫 LAND／POND')
         +(x.miss&&x.miss.length? '；找不到：'+x.miss.join('、') : '')+(x.err? '；'+x.err : '');
       if((x.miss&&x.miss.length) || (s.src && x.back<s.n)) miss.push(r.sid);
+      if((r.osig||'')!==(r.osigUp||'')){
+        btn.textContent='上傳簽名 '+(k+1)+' / '+list.length;
+        try{ await sigSend(r,u0); u.res+='；經營者簽名'+(r.osig?'已存 Drive':'已移除') }
+        catch(e){ u.res+='；簽名上傳失敗：'+(e&&e.message||e)+'（再按確認上傳重試）'; u.cls='bad'; u.on=true; okN--; failN++ }
+      }
     }catch(e){ u.cls='bad'; u.res='✗ 失敗：'+(e&&e.message||e); failN++ }
     lsSet(LS_REC,RECS); drawUp();
   }
@@ -1342,6 +1422,89 @@ async function upSend(u0,d){
     if(!out) out=x; else { out.back+=x.back; out.miss=(out.miss||[]).concat(x.miss||[]) }
   }
   return out;
+}
+/* 簽名圖用 POST 送（JSONP 網址放不下圖片）。Apps Script 跨網域回應讀不到，所以用 no-cors 送出，再以 JSONP act=sigchk 確認
+   送樣「經營者簽名」欄的檔案說明＝這次的簽名時間；移除簽名時確認欄位已清空 */
+async function sigSend(r,u0){
+  const png=r.osig? String(await idbGet(r.osig)||'').replace(/^data:image\/png;base64,/,'') : '';
+  if(r.osig && !png) throw new Error('手機上找不到這筆的簽名圖');
+  const at=r.osig? String(r.osigAt||'') : '';
+  const key=new URL(u0).searchParams.get('key');
+  await fetch(lkBase(),{method:'POST',mode:'no-cors',body:JSON.stringify({key:key,act:'sig',sid:r.sid,png:png,at:at})});
+  for(let k=0;k<5;k++){
+    await new Promise(res=>setTimeout(res,1500));
+    const x=await jsonp(u0+'&act=sigchk&sid='+encodeURIComponent(r.sid));
+    if(x && !x.ok) throw new Error(x.error||'確認失敗');
+    if(x && x.at===at && (!!x.url)===!!r.osig){ r.osigUp=r.osig||''; r.osigUrl=x.url; return x }
+  }
+  throw new Error('Drive 尚未出現這次的簽名');
+}
+
+/* ---------- 修正（v2.2）
+   可改：樣品名稱、採樣地點、實驗室與分析項目、重量。樣品編號、採樣日期不變。
+   經營者預設重簽；勾「沿用舊簽名」則不換。沒重簽也沒沿用＝標籤經營者留白。紀錄留修正時間與項目（mods） ---------- */
+let fx=null, fpad=null;
+function fixOpen(rid){
+  const r=RECS.find(x=>x.rid===rid); if(!r) return;
+  fx={rid:rid, lab:r.lab, items:String(r.item||'').split('、').filter(Boolean)};
+  cur={cno:r.cno||'',no:r.no,name:r.name}; curMem='';
+  show('fix');
+  if(!fpad) fpad=mkPad('fpad'); fpad.reset();
+  const rl=document.getElementById('fReuseL'), cb=document.getElementById('fReuse');
+  rl.style.display=r.osig?'':'none'; cb.checked=false; fReuse();
+  document.getElementById('fixForm').innerHTML='';  // 不要帶到上一筆的輸入值
+  fixDraw();
+}
+function fixDraw(){
+  const r=RECS.find(x=>x.rid===fx.rid), v=id=>{ const e=document.getElementById(id); return e? e.value : null };
+  const keep={sname:v('fxName'), place:v('fxPlace'), wt:v('fxWt')};
+  const labs=labNames(); if(fx.lab && labs.indexOf(fx.lab)<0) labs.push(fx.lab);
+  const its=itemsOf(fx.lab); fx.items.forEach(x=>{ if(its.indexOf(x)<0) its.push(x) });
+  document.getElementById('fixForm').innerHTML=
+    '<div class="ck-id mono">'+esc(r.sid)+'</div>'
+    +'<div class="k">樣品名稱</div><input type="text" id="fxName" value="'+esc(keep.sname!=null?keep.sname:r.sname)+'">'
+    +'<div class="k">採樣地點</div><textarea id="fxPlace">'+esc(keep.place!=null?keep.place:r.place)+'</textarea>'
+    +'<div class="k">送檢單位（實驗室）</div><select id="fxLab" onchange="fx.lab=this.value;fx.items=fx.items.filter(x=>itemsOf(fx.lab).indexOf(x)>=0);fixDraw()">'
+      +labs.map(l=>'<option'+(l===fx.lab?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>'
+    +'<div class="k">分析項目（可複選，最多 '+MAXITEMS+' 項）</div><div class="chips">'
+      +its.map(it=>'<button class="chip'+(fx.items.indexOf(it)>=0?' on':'')+'" onclick="fixItem(\''+esc(it).replace(/'/g,"\\'")+'\')">'+esc(shortOf(it))+'</button>').join('')+'</div>'
+    +'<div class="k">重量</div><input type="text" class="wtin" id="fxWt" value="'+esc(keep.wt!=null?keep.wt:(r.wt||'1kg'))+'">'
+    +(r.mods&&r.mods.length? '<div class="orig">已修正 '+r.mods.length+' 次，最近 '+new Date(r.mod).toLocaleString('zh-TW',{hour12:false})+'</div>' : '');
+}
+function fixItem(it){
+  const i=fx.items.indexOf(it);
+  if(i>=0) fx.items.splice(i,1); else { if(fx.items.length>=MAXITEMS) return toast('分析項目最多 '+MAXITEMS+' 項'); fx.items.push(it) }
+  fixDraw();
+}
+function fReuse(){ const on=document.getElementById('fReuse').checked; document.getElementById('fpad').style.opacity=on?'.35':''; document.getElementById('fpad').style.pointerEvents=on?'none':'' }
+function fpadClear(){ if(fpad) fpad.clear() }
+async function fixSave(){
+  const r=RECS.find(x=>x.rid===fx.rid); if(!r) return;
+  const t=id=>document.getElementById(id).value.trim();
+  const nv={sname:t('fxName'), place:t('fxPlace'), wt:t('fxWt')||'1kg', lab:fx.lab, item:fx.items.join('、')};
+  if(!nv.sname) return toast('樣品名稱不可空白');
+  if(!nv.place) return toast('採樣地點不可空白');
+  if(!nv.lab || !fx.items.length) return toast('請選實驗室與分析項目');
+  const f=[];
+  if(nv.sname!==r.sname) f.push('樣品名稱');
+  if(nv.place!==r.place) f.push('採樣地點');
+  if(nv.lab!==r.lab || nv.item!==r.item) f.push('分析項目');
+  if(nv.wt!==(r.wt||'1kg')) f.push('重量');
+  const reuse=!!r.osig && document.getElementById('fReuse').checked, c=reuse? null : fpad.crop();
+  if(!reuse && !c && r.osig && !confirm('經營者沒有重新簽名，標籤「經營者」會留白（可手寫）。確定？')) return;
+  const sigCh=!reuse && (!!c || !!r.osig);
+  if(!f.length && !sigCh) return toast('沒有變更');
+  const now=Date.now();
+  if(!reuse){
+    if(c){ const id='o'+now; if(!await idbPut(id,c.toDataURL('image/png'))) return toast('經營者簽名存不進手機');
+      OSIG[id]=c; r.osig=id; r.osigAt=now }
+    else { r.osig=''; r.osigAt=0 }
+  }
+  Object.assign(r,{sname:nv.sname, place:nv.place, wt:nv.wt, lab:nv.lab, item:nv.item, itemS:fx.items.map(shortOf).join('、'), mod:now,
+    mods:(r.mods||[]).concat([{at:now, f:f.concat(sigCh?['經營者簽名']:[])}])});
+  if(!lsSet(LS_REC,RECS)) toast('紀錄未能寫入本機儲存，請立即匯出 CSV');
+  stack.pop(); drawOut([r],true); show('out');
+  toast('已修正：'+f.concat(sigCh?['經營者簽名']:[]).join('、'));
 }
 function reprint(rid){
   const r=RECS.find(x=>x.rid===rid); if(!r)return;
@@ -1622,7 +1785,7 @@ function expRecs(){
 }
 function wipe(){
   if(!confirm('清空全部 '+RECS.length+' 筆紀錄？不可復原。'))return;
-  RECS=[]; lsSet(LS_REC,RECS); drawRecs(); search(); toast('紀錄已清空');
+  RECS=[]; lsSet(LS_REC,RECS); idbClear(); drawRecs(); search(); toast('紀錄已清空');
 }
 
 /* ---------- 登入（網站版）
@@ -1694,7 +1857,7 @@ RECS = lsGet(LS_REC,[]);
 showDone = !!lsGet(LS_SHOWDONE,false);
 document.getElementById('q').addEventListener('input',search);
 document.getElementById('dt').addEventListener('change',syncCheckBtn);
-bar('pick'); document.getElementById('tsub').textContent='　v2.1'; ensureFont('');
+bar('pick'); document.getElementById('tsub').textContent='　v2.2'; ensureFont('');
 { const L=lsGet(LS_LOCK,null); if(L&&L.day===today()) lkOpen(); else lkShow(!L) }
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!storeOK){

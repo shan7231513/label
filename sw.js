@@ -1,6 +1,6 @@
 // 採樣標籤離線快取：網頁先用快取、背景更新（改版後第二次開啟生效）。Apps Script 等外部請求不經過快取。
 // 每次改網頁要把 APP 的版本號加一，舊快取才會被清掉。
-const APP = "label-app-v1";
+const APP = "label-app-v2";
 const APP_FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
