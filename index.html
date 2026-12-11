@@ -532,7 +532,7 @@ function show(v,pushIt=true){
   document.getElementById('ttl').firstChild.nodeValue=TITLES[v][0];
   document.getElementById('tsub').textContent = (v==='mem'||v==='form'||v==='check'||v==='out') && cur
     ? '　'+cur.no+' '+(curMem&&v!=='mem'? memName(curMem) : (cur.name||'（未填經營者）'))
-    : (v==='pick' ? '　v2.2' : '');
+    : (v==='pick' ? '　v2.3' : '');
   document.getElementById('back').style.display = v==='pick'?'none':'';
   document.getElementById('tools').style.display = v==='pick'?'':'none';
   if(v==='recs') drawRecs();
@@ -541,7 +541,7 @@ function show(v,pushIt=true){
 }
 function setStat(){
   document.getElementById('dbstat').textContent=dbAgeTxt()+'。'+'目前 '+DB.length+' 戶 / '+DB.reduce((s,o)=>s+o.plots.length,0)+' 筆地號'+(localStorage.getItem(LS_DB)?'（已匯入自訂資料庫）':'（內建）');
-  document.getElementById('verline').textContent='採樣標籤 v2.2　·　'+DB.length+' 戶 / '+DB.reduce((s,o)=>s+o.plots.length,0)+' 筆地號　·　實驗室 '+labNames().length+' 家 / '+LABS.length+' 組項目';
+  document.getElementById('verline').textContent='採樣標籤 v2.3　·　'+DB.length+' 戶 / '+DB.reduce((s,o)=>s+o.plots.length,0)+' 筆地號　·　實驗室 '+labNames().length+' 家 / '+LABS.length+' 組項目';
 }
 function goBack(){ if(stack.length>1){stack.pop();} const v=stack[stack.length-1]; if(v==='mem'&&cur) openMems(cur.no); else show(v,false); }
 function bar(v){
@@ -610,7 +610,8 @@ function openMems(no){
   document.getElementById('memWho').innerHTML=
     '<div class="nm">'+esc(cur.name)+' <span class="mono" style="font-size:15px;color:var(--accent)">'+esc(cur.no)+'</span></div>'
     +'<div class="rows"><i>案號</i><span class="mono">'+esc(cur.cno)+'</span>'
-    +'<i>成員</i><span>'+ms.length+' 位，尚有待採 '+nLeft+' 位</span></div>';
+    +'<i>成員</i><span>'+ms.length+' 位，尚有待採 '+nLeft+' 位</span>'
+    +(cur.nSet?'<i>採樣數</i><span style="font-weight:700;color:var(--accent-d)">'+esc(remTxt(cur,roc(new Date()).code))+'（整戶合計）</span>':'')+'</div>';
   document.getElementById('memList').innerHTML = (shown.length? '' : '<div class="empty">沒有符合的成員。'+(showAll?'':'<br>按上方「顯示全部」可看無待採的成員。')+'</div>')
     + shown.map((r,i)=>
     '<button class="hit" onclick="openForm(cur.no,window._mems['+i+'].m)">'
@@ -640,7 +641,7 @@ function search(){
     +(sampled(o)?'<span class="done">'+(o.plots.some(p=>plotDone(o,p))?'已採樣':'無待採')+'</span>':'')
     +(chgOf(o)?'<span class="chg">現場異動</span>':'')
     +(isGrp(o)?'<span class="done">集團 '+memsOf(o).length+' 位成員</span>':'')
-    +'<span class="meta">'+esc(solePreOf(o)+scopes.join('／'))+(uniPreOf(o).length>1?'（前綴各列不同）':'')+(o.type?'　·　'+esc(o.type):'')+'　·　'+(hasSt(o)?'待採 '+todo(o).length+' / '+o.plots.length+(o.plots.some(p=>p.loc)?' 筆地號':' 個魚塭'):'地號 '+o.plots.length+' 筆')+'　·　採樣數 '+o.n+'</span>'
+    +'<span class="meta">'+esc(solePreOf(o)+scopes.join('／'))+(uniPreOf(o).length>1?'（前綴各列不同）':'')+(o.type?'　·　'+esc(o.type):'')+'　·　'+(hasSt(o)?'待採 '+todo(o).length+' / '+o.plots.length+(o.plots.some(p=>p.loc)?' 筆地號':' 個魚塭'):'地號 '+o.plots.length+' 筆')+(o.nSet?'　·　'+remTxt(o,roc(new Date()).code):'')+'</span>'
     +'<span class="meta mono">'+esc(o.cno)+'</span></button>';
   }).join('');
 }
@@ -658,12 +659,13 @@ function openForm(no,mem){
     +'<i>驗證範圍</i><span>'+esc(scopes.join('／'))+'</span>'
     +(hasSt(cur)?'<i>'+(cur.plots.some(p=>p.loc)?'待採地號':'待採魚塭')+'</i><span>'+todo(cur).filter(inMem).length+' / '+cur.plots.filter(inMem).length+'</span>':'')
     +(cur.type?'<i>驗證類型</i><span>'+esc(cur.type)+'</span>':'')
-    +'<i>資料庫採樣數</i><span>'+cur.n+' 件（僅供參考，可增減組數）</span>'
+    +(cur.nSet? '<i>採樣數</i><span id="remTxt" style="font-weight:700;color:var(--accent-d)"></span>' : '<i>採樣數</i><span style="color:var(--ink2)">資料庫沒有填（不提醒）</span>')
     +(chgOf(cur)?'<i>現場異動</i><span style="color:var(--warn);font-weight:700">'+esc(chgOf(cur))+'</span>':'')+'</div>'
     +'<button class="editbtn" onclick="edOpen(\'edit\')">編輯地號／樣品資料</button>';
   const t=new Date(), keepDt=edKeepDt; edKeepDt='';
   if(keepDt) document.getElementById('dt').value=keepDt; else document.getElementById('dt').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
   groups=[]; for(let i=0;i<Math.max(1,curMem?1:cur.n);i++) groups.push(newGrp());
+  remUpd();
   document.getElementById('sigOn').checked=true;
   drawGrps(); show('form');
 }
@@ -838,6 +840,25 @@ function placeOf(ps){
   const seg=[];
   ps.forEach(p=>{ const s=seg.find(x=>x.k===p.loc[0]); if(s) s.l.push(p.loc[1]); else seg.push({k:p.loc[0],l:[p.loc[1]]}) });
   return seg.map(s=>s.k+s.l.join('、')+'地號').join('；');
+}
+/* 採樣數提醒（v2.3）：應採＝資料庫「採樣數」（整個經營體總數）；已採＝這一天、同編號的不同 P 流水號（本機紀錄＋送樣分頁近 7 天） */
+function doneN(no,code){
+  const s={};
+  RECS.map(r=>r.sid).concat(USED).forEach(x=>{
+    const m=String(x||'').match(/^(\d+)-(\d{7})-P(\d+)-/);
+    if(m && normNo(m[1])===no && m[2]===code) s[m[3]]=1;
+  });
+  return Object.keys(s).length;
+}
+function remTxt(o,code){
+  if(!o||!o.nSet) return '';
+  const d=doneN(o.no,code);
+  return '應採 '+o.n+' 件，這天已採 '+d+' 件'+(d>=o.n?(d>o.n?'（已超過）':'（已採滿）'):'，還差 '+(o.n-d)+' 件');
+}
+function remUpd(){
+  const e=document.getElementById('remTxt'); if(!e||!cur) return;
+  const v=document.getElementById('dt').value; if(!v) return;
+  e.textContent=remTxt(cur,roc(dFromInput(v)).code);
 }
 function maxP(no,code){
   let m=0;
@@ -1433,13 +1454,16 @@ async function sigSend(r,u0){
   const at=r.osig? String(r.osigAt||'') : '';
   const key=new URL(u0).searchParams.get('key');
   await fetch(lkBase(),{method:'POST',mode:'no-cors',body:JSON.stringify({key:key,act:'sig',sid:r.sid,png:png,at:at})});
-  for(let k=0;k<5;k++){
-    await new Promise(res=>setTimeout(res,1500));
-    const x=await jsonp(u0+'&act=sigchk&sid='+encodeURIComponent(r.sid));
+  let lastErr='';
+  for(let k=0;k<6;k++){
+    await new Promise(res=>setTimeout(res,1500+k*1500));
+    let x=null;
+    try{ x=await jsonp(u0+'&act=sigchk&sid='+encodeURIComponent(r.sid)) }catch(e){ lastErr=e&&e.message||String(e); continue }
     if(x && !x.ok) throw new Error(x.error||'確認失敗');
     if(x && x.at===at && (!!x.url)===!!r.osig){ r.osigUp=r.osig||''; r.osigUrl=x.url; return x }
+    lastErr='Drive 尚未出現這次的簽名';
   }
-  throw new Error('Drive 尚未出現這次的簽名');
+  throw new Error('簽名已送出，但確認不到結果（'+lastErr+'）。請看送樣「經營者簽名」欄是否已有連結；再按確認上傳可重試，會覆蓋同一個檔');
 }
 
 /* ---------- 修正（v2.2）
@@ -1594,7 +1618,7 @@ function impPond(P,from){
     const o=map[no]||(map[no]={cno:cno,no:no,name:'',type:'',n:1,plots:[],src:'POND'});
     if(!o.cno) o.cno=cno; else if(cno && cno!==o.cno && mixNo.indexOf(no)<0) mixNo.push(no);
     if(!o.name) o.name=cell(r,ix,'經營者');
-    const n=parseInt(cell(r,ix,'採樣數')); if(n>0) o.n=n;
+    const n=parseInt(cell(r,ix,'採樣數')); if(n>0){ o.n=n; o.nSet=true }
     // 池品項（該魚塭實際養的品項）優先，空白才用戶層級的品項
     o.plots.push({g:g, pond:cell(r,ix,'魚塭編號'), pre:cell(r,ix,'前綴'), scope:cell(r,ix,'池品項')||cell(r,ix,'品項'), lab:'', item:cell(r,ix,'分析項目'), st:st, mem:cell(r,ix,'成員')});
   }
@@ -1646,6 +1670,7 @@ function impLand(P,from){
     const o=map[no]||(map[no]={cno:cno,no:no,name:name,type:'',n:1,plots:[],src:'LAND'});
     if(!o.cno) o.cno=cno; else if(cno && cno!==o.cno && mixNo.indexOf(no)<0) mixNo.push(no);
     const mb=cell(r,ix,'成員'), seq=cell(r,ix,'序號'), k=(seq.match(/^\s*(\d+)/)||[])[1];
+    const nn=parseInt(cell(r,ix,'採樣數')); if(nn>0){ o.n=nn; o.nSet=true }
     const pv=cell(r,ix,'前綴'), st=cell(r,ix,'採樣狀態');
     o.plots.push({g:g, pond:seq, rk:seq+'|'+cell(r,ix,'地號'), loc:[cell(r,ix,'縣市')+cell(r,ix,'地區')+cell(r,ix,'地段'), cell(r,ix,'地號')],
       pre: pv==='無'? '' : pv || ((stat==='延續'||stat==='異動減')?'產銷履歷':''),
@@ -1730,7 +1755,7 @@ function impBuf(buf,from){
         /* 同一欄位可接受多個欄名（新舊格式並存），取第一個有值的 */
         const put=(ks,f)=>{ for(const k of [].concat(ks)){ const v=cell(r,ix,k); if(v){ if(!o[f])o[f]=v; return } } };
         put('案號','cno'); put(['經營者','驗證戶'],'name'); put('驗證類型','type');
-        const n=parseInt(cell(r,ix,'採樣數')); if(n>0) o.n=n;
+        const n=parseInt(cell(r,ix,'採樣數')); if(n>0){ o.n=n; o.nSet=true }
         const land=cell(r,ix,'地號');
         if(land) o.plots.push({g:land,pre:cell(r,ix,'前綴'),scope:cell(r,ix,'驗證範圍'),lab:cell(r,ix,'檢測實驗室'),item:cell(r,ix,'分析項目')});
       }
@@ -1859,7 +1884,8 @@ RECS = lsGet(LS_REC,[]);
 showDone = !!lsGet(LS_SHOWDONE,false);
 document.getElementById('q').addEventListener('input',search);
 document.getElementById('dt').addEventListener('change',syncCheckBtn);
-bar('pick'); document.getElementById('tsub').textContent='　v2.2'; ensureFont('');
+document.getElementById('dt').addEventListener('change',remUpd);
+bar('pick'); document.getElementById('tsub').textContent='　v2.3'; ensureFont('');
 { const L=lsGet(LS_LOCK,null); if(L&&L.day===today()) lkOpen(); else lkShow(!L) }
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!storeOK){
